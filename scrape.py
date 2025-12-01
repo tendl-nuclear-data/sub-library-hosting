@@ -27,6 +27,27 @@ def download_url(url, depth=0):
     local_path = safe_filename(url)
     os.makedirs(os.path.dirname(local_path), exist_ok=True)
 
+    # Check if file already exists locally
+    if os.path.exists(local_path):
+        print(f"Skipping (already exists): {url}")
+        
+        # If it's HTML, we still need to process links for recursive downloads
+        content_type_from_ext = "text/html" if local_path.endswith(".html") else ""
+        if content_type_from_ext == "text/html":
+            try:
+                with open(local_path, "r", encoding="utf-8") as f:
+                    soup = BeautifulSoup(f.read(), "html.parser")
+                
+                # Follow links to download missing files
+                for tag in soup.find_all(["a", "img", "link", "script"]):
+                    attr = "href" if tag.name in ["a", "link"] else "src"
+                    if tag.has_attr(attr):
+                        linked_url = urljoin(url, tag[attr])
+                        download_url(linked_url, depth + 1)
+            except Exception as e:
+                print(f"Failed to parse existing file {local_path}: {e}")
+        return
+
     try:
         print(f"Downloading: {url}")
         r = requests.get(url)
